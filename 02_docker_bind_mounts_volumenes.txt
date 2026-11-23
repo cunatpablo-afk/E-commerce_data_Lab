@@ -1,0 +1,268 @@
+02 - DOCKER: BIND MOUNTS Y VOLÚMENES
+
+Proyecto: Ecommerce Data Lab
+
+==================================================
+
+¿QUÉ ES UN BIND MOUNT?
+==================================================
+
+Un bind mount permite conectar una carpeta de mi ordenador con una ruta dentro de un contenedor Docker.
+
+Esto me sirve para poder modificar archivos desde Windows o VS Code y acceder a esos cambios desde Docker sin tener que reconstruir la imagen cada vez.
+
+IMPORTANTE:
+
+Docker build: construye una imagen.
+
+Docker run: crea y arranca un contenedor.
+
+Bind mount: permite acceder a archivos del ordenador desde el contenedor.
+
+Si modifico un archivo, no significa que el programa que está ejecutándose se actualice automáticamente. Puede que tenga que volver a ejecutarlo.
+
+Desde Git Bash, dentro de mi repositorio E-commerce_data_Lab:
+
+mkdir -p docker-practice
+echo "Hola desde mi ordenador" > docker-practice/mensaje.txt
+cat docker-practice/mensaje.txt
+
+Resultado:
+
+Hola desde mi ordenador
+
+ANOTACIONES:
+
+mkdir -p: crea el directorio si no existe.
+
+echo: muestra un texto, y con > lo escribimos en un archivo.
+
+
+
+: escribe el contenido, sobrescribiendo lo anterior.
+
+cat: permite leer el contenido de un archivo.
+
+ls: lista los archivos y carpetas.
+
+pwd: muestra en qué directorio estoy.
+
+cd: permite moverme entre directorios.
+
+Lo importante es que mensaje.txt está guardado en mi ordenador, dentro de docker-practice. Todavía no está montado en ningún contenedor.
+
+Ejecuté:
+
+docker run --rm -it -v "$(pwd)/docker-practice:/app" alpine sh
+
+Después intenté:
+
+cd /app
+
+Y apareció:
+
+sh: cd: can't cd to /app: No such file or directory
+
+Al ejecutar ls, apareció una ruta extraña:
+
+\Program Files\Git\app
+
+¿QUÉ HABÍA PASADO?
+
+El problema estaba relacionado con Git Bash en Windows.
+
+Git Bash puede convertir automáticamente rutas con formato Linux a rutas de Windows antes de enviárselas a Docker.
+
+En este caso, queríamos que /app fuera una carpeta dentro del contenedor Linux, pero la conversión de rutas provocó que el montaje no quedara donde esperábamos.
+
+Esto no tiene que ver con que Linux sea más ligero que Windows, sino con cómo se interpretan las rutas.
+
+Salí del contenedor y ejecuté:
+
+MSYS_NO_PATHCONV=1 docker run --rm -it -v "$(pwd)/docker-practice:/app" alpine sh
+
+DESGLOSE DEL COMANDO:
+
+MSYS_NO_PATHCONV=1: desactiva la conversión automática de rutas de Git Bash para este comando.
+
+docker run: crea y arranca un contenedor nuevo.
+
+--rm: elimina el contenedor cuando termina.
+
+-it: permite interactuar con la shell.
+
+-v: indica que vamos a montar una carpeta.
+
+$(pwd): obtiene la ruta del directorio actual.
+
+/docker-practice: carpeta de mi ordenador.
+
+:/app: ruta donde se monta dentro del contenedor.
+
+alpine: imagen Linux que estamos utilizando.
+
+sh: abre una shell dentro del contenedor.
+
+La parte más importante es:
+
+"$(pwd)/docker-practice:/app"
+
+Lo que hay antes de los dos puntos es la ruta del ordenador.
+
+Lo que hay después es la ruta dentro del contenedor.
+
+Una vez dentro de Alpine, ejecuté:
+
+cd /app
+pwd
+ls
+cat mensaje.txt
+
+Resultado real:
+
+/app
+mensaje.txt
+Hola desde mi ordenador
+
+ANOTACIONES:
+
+Ahora puedo acceder desde Docker a un archivo que he creado en Windows.
+
+No he tenido que utilizar docker cp para copiarlo ni docker build para construir otra imagen.
+
+El contenedor está accediendo al archivo mediante el bind mount.
+
+Estando dentro de /app, ejecuté:
+
+echo "Modificado desde Docker" >> mensaje.txt
+cat mensaje.txt
+
+Resultado:
+
+Hola desde mi ordenador
+Modificado desde Docker
+
+IMPORTANTE:
+
+
+
+sobrescribe el contenido del archivo.
+
+
+
+añade contenido al final del archivo.
+
+En este caso he utilizado >> porque quería conservar el texto original y añadir otra línea.
+
+Después salí del contenedor:
+
+exit
+
+Desde Git Bash, en la raíz del repositorio, ejecuté:
+
+cat docker-practice/mensaje.txt
+
+Resultado real:
+
+Hola desde mi ordenador
+Modificado desde Docker
+
+¿QUÉ HE APRENDIDO?
+
+El cambio que hice dentro del contenedor también aparece en el archivo de Windows.
+
+Esto ocurre porque el bind mount permite trabajar sobre los mismos archivos desde ambos entornos.
+
+Es muy útil cuando estoy desarrollando una aplicación, porque puedo editar el código desde VS Code y utilizarlo dentro de Docker.
+
+El contenedor temporal lo había creado con:
+
+docker run --rm ...
+
+Por tanto, cuando ejecuté exit, ese contenedor terminó y se eliminó automáticamente.
+
+Sin embargo, mensaje.txt seguía existiendo en Windows.
+
+Esto demuestra que el archivo no dependía del sistema de archivos interno del contenedor.
+
+Después ejecuté:
+
+docker ps -a
+
+Seguían apareciendo docker-practice y ecommerce-lab, que eran contenedores creados anteriormente.
+
+El contenedor temporal del bind mount ya no aparecía.
+
+IMPORTANTE:
+
+--rm elimina el contenedor al terminar, pero no elimina los archivos de mi ordenador que están conectados mediante un bind mount.
+
+OJO: si borro o modifico archivos desde dentro de un bind mount con permisos de escritura, esos cambios sí pueden afectar a los archivos originales de mi ordenador.
+
+BIND MOUNT:
+
+Yo elijo una carpeta de mi ordenador.
+
+La conecto con una ruta del contenedor.
+
+Puedo trabajar con los mismos archivos desde ambos sitios.
+
+Es útil para código, archivos de configuración y desarrollo.
+
+VOLUMEN DOCKER:
+
+Docker gestiona el almacenamiento.
+
+No tengo que elegir directamente una carpeta de mi repositorio.
+
+Los datos pueden mantenerse aunque elimine el contenedor.
+
+Es útil para guardar datos de servicios como MySQL.
+
+EJEMPLOS:
+
+Bind mount:
+
+-v "$(pwd)/docker-practice:/app"
+
+Volumen Docker:
+
+-v ecommerce-data:/datos
+
+En el segundo ejemplo, ecommerce-data sería el nombre del volumen y /datos la ruta dentro del contenedor.
+
+Todavía tengo que ejecutar estos comandos:
+
+docker volume create ecommerce-data
+docker volume ls
+docker volume inspect ecommerce-data
+
+QUÉ HACE CADA UNO:
+
+docker volume create: crea un volumen gestionado por Docker.
+
+docker volume ls: lista los volúmenes.
+
+docker volume inspect: muestra información del volumen, incluido su Mountpoint.
+
+Después tendremos que montar el volumen en un contenedor, guardar un archivo, eliminar el contenedor y comprobar que los datos siguen disponibles al utilizar el mismo volumen desde otro contenedor.
+
+Pendiente de realizar y documentar con mis resultados reales.
+
+Un bind mount conecta una carpeta de mi ordenador con una ruta dentro de Docker.
+
+Me permite modificar archivos sin reconstruir la imagen cada vez.
+
+Los cambios se pueden realizar desde Windows o desde el contenedor.
+
+En Git Bash he tenido un problema de conversión de rutas y lo he solucionado utilizando MSYS_NO_PATHCONV=1.
+
+cat sirve para leer el contenido de archivos, mientras que ls sirve para listarlos.
+
+
+
+sobrescribe y >> añade contenido.
+
+Al eliminar el contenedor temporal con --rm, el archivo de Windows sigue existiendo.
+
+Los volúmenes Docker permiten guardar datos en un almacenamiento gestionado por Docker, independiente del contenedor.
