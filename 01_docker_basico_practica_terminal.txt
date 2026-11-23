@@ -1,0 +1,139 @@
+DOCKER - MISION 1: PRACTICA BASICA DE CONTENEDORES
+=================================================
+Repositorio: E-commerce_data_Lab
+
+MIS APUNTES
+-----------
+La idea de esta practica era crear un contenedor, entrar dentro, salir sin pararlo, detenerlo y volver a arrancarlo. Asi entiendo mejor la diferencia entre imagen, contenedor y proceso principal.
+
+1. COMPROBAR UN CONTENEDOR QUE YA TENIA CREADO
+------------------------------------------------
+$ docker ps -a --filter "name=ecommerce-lab"
+CONTAINER ID   IMAGE     COMMAND        CREATED          STATUS         PORTS     NAMES
+59dd435ea43f   alpine    "sleep 3600"   10 minutes ago   Up 3 minutes             ecommerce-lab
+
+# Lo que entiendo: ecommerce-lab ya existia y seguia activo. El comando sleep 3600 es el proceso principal. Aunque salga de una shell abierta con docker exec, el contenedor puede seguir funcionando.
+# docker ps -a enseña tambien contenedores detenidos; --filter me permite buscar por nombre.
+
+2. CREAR MI CONTENEDOR DE PRACTICA
+---------------------------------
+$ docker run -d --name docker-practice alpine sleep 3600
+044acc2ae336aecd25d0e131a7180140a30d4c1124966bf6698b8bbab284b180
+
+# Aqui he creado un contenedor nuevo llamado docker-practice usando la imagen Alpine (una distribucion Linux ligera, no una version de Python).
+# -d: detached, se ejecuta en segundo plano y recupero mi terminal.
+# --name: le doy un nombre para no tener que usar siempre el ID.
+# sleep 3600: el proceso principal espera 3600 segundos.
+# OJO: el reto pedia sleep 1800 y yo puse 3600. El comando funciona, pero no segui exactamente el enunciado.
+
+$ docker ps
+CONTAINER ID   IMAGE                 COMMAND                  CREATED          STATUS          PORTS                                         NAMES
+044acc2ae336   alpine                "sleep 3600"             7 seconds ago    Up 7 seconds                                                  docker-practice
+59dd435ea43f   alpine                "sleep 3600"             13 minutes ago   Up 6 minutes                                                  ecommerce-lab
+085759e1896e   postgres:17-alpine    "docker-entrypoint.s…"   3 weeks ago      Up 22 minutes   0.0.0.0:5434->5432/tcp, [::]:5434->5432/tcp   proyecto-db-1
+7d2dee785e9e   dpage/pgadmin4:9.17   "/entrypoint.sh"         4 weeks ago      Up 22 minutes   0.0.0.0:5050->80/tcp, [::]:5050->80/tcp       pgadmin
+
+# docker ps me muestra los contenedores que estan ejecutandose.
+# Veo docker-practice como Up. Tambien hay otros servicios activos (PostgreSQL y pgAdmin), que no necesito tocar.
+
+3. ENTRAR DENTRO DEL CONTENEDOR
+-------------------------------
+$ docker exec -it docker-practice sh
+/ # pwd
+/
+/ # ls
+bin    dev    etc    home   lib    media  mnt    opt    proc   root   run    sbin   srv    sys    tmp    usr    var
+/ # exit
+
+What's next:
+    Try Docker Debug for seamless, persistent debugging tools in any container or image → docker debug docker-practice
+    Learn more at https://docs.docker.com/go/debug-cli/
+
+# docker exec ejecuta un comando dentro de un contenedor que ya esta funcionando.
+# -i mantiene abierta la entrada para poder escribir comandos.
+# -t asigna una pseudoterminal. Juntas (-it) me dejan usar la shell de forma interactiva.
+# sh abre la shell; pwd me dice en que ruta estoy (/) y ls muestra los archivos y carpetas de esa ruta.
+# Con exit salgo de ESTA shell, no paro el contenedor porque el proceso principal sigue siendo sleep 3600.
+# El mensaje de Docker Debug es una sugerencia de Docker, no un error.
+
+$ docker ps
+CONTAINER ID   IMAGE                 COMMAND                  CREATED              STATUS              PORTS                                         NAMES
+044acc2ae336   alpine                "sleep 3600"             About a minute ago   Up About a minute                                                 docker-practice
+59dd435ea43f   alpine                "sleep 3600"             15 minutes ago       Up 7 minutes                                                      ecommerce-lab
+085759e1896e   postgres:17-alpine    "docker-entrypoint.s…"   3 weeks ago          Up 24 minutes   0.0.0.0:5434->5432/tcp, [::]:5434->5432/tcp   proyecto-db-1
+7d2dee785e9e   dpage/pgadmin4:9.17   "/entrypoint.sh"         4 weeks ago          Up 24 minutes   0.0.0.0:5050->80/tcp, [::]:5050->80/tcp       pgadmin
+
+# Confirmado: docker-practice sigue Up despues de salir con exit.
+
+4. ERROR QUE HE COMETIDO
+------------------------
+$ docker docker-practice exit
+docker: unknown command: docker docker-practice
+
+Run 'docker --help' for more information
+
+# Me he confundido al intentar salir/parar el contenedor desde fuera.
+# docker-practice es el nombre del contenedor, pero Docker espera un subcomando despues de docker.
+# Si estoy dentro de la shell, uso exit para salir. Si quiero detener el contenedor desde mi terminal, uso docker stop.
+
+5. DETENER EL CONTENEDOR
+------------------------
+$ docker stop docker-practice
+docker-practice
+
+$ docker ps
+CONTAINER ID   IMAGE                 COMMAND                  CREATED          STATUS          PORTS                                         NAMES
+59dd435ea43f   alpine                "sleep 3600"             16 minutes ago   Up 9 minutes                                                  ecommerce-lab
+085759e1896e   postgres:17-alpine    "docker-entrypoint.s…"   3 weeks ago      Up 25 minutes   0.0.0.0:5434->5432/tcp, [::]:5434->5432/tcp   proyecto-db-1
+7d2dee785e9e   dpage/pgadmin4:9.17   "/entrypoint.sh"         4 weeks ago      Up 25 minutes   0.0.0.0:5050->80/tcp, [::]:5050->80/tcp       pgadmin
+
+# Al hacer stop, docker-practice ya no aparece en docker ps porque no esta ejecutandose.
+
+$ docker ps -a
+CONTAINER ID   IMAGE                    COMMAND                  CREATED          STATUS                        PORTS     NAMES
+044acc2ae336   alpine                   "sleep 3600"             3 minutes ago    Exited (137) 13 seconds ago     docker-practice
+59dd435ea43f   alpine                   "sleep 3600"             16 minutes ago   Up 9 minutes                            ecommerce-lab
+98df93daef06   hello-world              "/hello"                 22 minutes ago   Exited (0) 22 minutes ago       frosty_kare
+19f32eb8ca00   adminer:5                "entrypoint.sh docke…"   2 weeks ago      Exited (255) 2 weeks ago       06b-mysql-database-adminer-1
+c7c84d6427dd   mysql:8.4                "docker-entrypoint.s…"   2 weeks ago      Exited (255) 2 weeks ago       06b-mysql-database-mysql-1
+533b88be55e0   proyecto-app             "python main.py"         3 weeks ago      Exited (0) 3 weeks ago         proyecto-app-1
+085759e1896e   postgres:17-alpine       "docker-entrypoint.s…"   3 weeks ago      Up 25 minutes                  proyecto-db-1
+80735754bc58   python:3.11-slim         "python main.py"         3 weeks ago      Exited (0) 3 weeks ago         mi-primer-docker-app-1
+7d2dee785e9e   dpage/pgadmin4:9.17      "/entrypoint.sh"         4 weeks ago      Up 25 minutes                  pgadmin
+6daa0e24c94d   practica_2_compose-app   "pytest"                 5 weeks ago      Exited (0) 5 weeks ago         practica_2_compose-app-1
+6f549b3b940f   python:3.11-slim         "python main.py"         5 weeks ago      Exited (0) 5 weeks ago         practica_1_compose-app-1
+
+# Con -a si aparece docker-practice, pero con estado Exited.
+# Exited (137) significa que el proceso termino por SIGKILL. No puedo saber solo por esta salida por que llego a esa señal.
+# Importante: stop no es lo mismo que borrar el contenedor.
+
+6. VOLVER A ARRANCARLO
+----------------------
+$ docker start docker-practice
+docker-practice
+
+$ docker ps
+CONTAINER ID   IMAGE                 COMMAND                  CREATED          STATUS          PORTS                                         NAMES
+044acc2ae336   alpine                "sleep 3600"             4 minutes ago    Up 8 seconds                                                  docker-practice
+59dd435ea43f   alpine                "sleep 3600"             18 minutes ago   Up 10 minutes                                                 ecommerce-lab
+085759e1896e   postgres:17-alpine    "docker-entrypoint.s…"   3 weeks ago      Up 27 minutes   0.0.0.0:5434->5432/tcp, [::]:5434->5432/tcp   proyecto-db-1
+7d2dee785e9e   dpage/pgadmin4:9.17   "/entrypoint.sh"         4 weeks ago      Up 27 minutes   0.0.0.0:5050->80/tcp, [::]:5050->80/tcp       pgadmin
+
+# He arrancado otra vez el MISMO contenedor: el ID sigue siendo 044acc2ae336.
+# docker run crea uno nuevo a partir de una imagen; docker start arranca uno que ya existe.
+# Si vuelvo a hacer docker run con --name docker-practice mientras ese nombre ya existe, tendre un conflicto de nombres.
+
+RESUMEN QUE ME LLEVO
+--------------------
+- Imagen: plantilla a partir de la cual creo contenedores. Alpine es Linux ligero.
+- Contenedor: instancia creada a partir de una imagen, con su propia configuracion y ciclo de vida.
+- docker run: crea y arranca un contenedor nuevo.
+- docker ps: muestra los que estan activos; docker ps -a incluye tambien los detenidos.
+- docker exec -it NOMBRE sh: entro en una shell de un contenedor activo.
+- pwd y ls: compruebo donde estoy y que hay dentro.
+- exit: salgo de la shell; si entre con docker exec, no detiene por si solo el proceso principal.
+- docker stop NOMBRE: detengo el contenedor.
+- docker start NOMBRE: lo vuelvo a arrancar conservando el mismo ID.
+- El contenedor sigue activo mientras su proceso principal siga ejecutandose.
+
+SIGUIENTE PASO: bind mounts y volumenes, para compartir archivos entre mi ordenador y un contenedor.
