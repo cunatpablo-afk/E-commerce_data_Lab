@@ -1,173 +1,192 @@
-02 - DOCKER: BIND MOUNTS Y VOLÚMENES
+# 02 - DOCKER: BIND MOUNTS Y VOLÚMENES
 
-Proyecto: Ecommerce Data Lab
+**Proyecto: Ecommerce Data Lab**
 
-==================================================
+---
 
-¿QUÉ ES UN BIND MOUNT?
-==================================================
+## 1. ¿QUÉ ES UN BIND MOUNT?
 
 Un bind mount permite conectar una carpeta de mi ordenador con una ruta dentro de un contenedor Docker.
 
-Esto me sirve para poder modificar archivos desde Windows o VS Code y acceder a esos cambios desde Docker sin tener que reconstruir la imagen cada vez.
+Esto me sirve para modificar archivos desde Windows o VS Code y acceder a esos cambios desde Docker sin tener que reconstruir la imagen cada vez.
 
-IMPORTANTE:
+**IMPORTANTE:**
 
-Docker build: construye una imagen.
-
-Docker run: crea y arranca un contenedor.
-
-Bind mount: permite acceder a archivos del ordenador desde el contenedor.
+- `docker build`: construye una imagen.
+- `docker run`: crea y arranca un contenedor.
+- Bind mount: permite acceder a archivos del ordenador desde el contenedor.
 
 Si modifico un archivo, no significa que el programa que está ejecutándose se actualice automáticamente. Puede que tenga que volver a ejecutarlo.
 
-Desde Git Bash, dentro de mi repositorio E-commerce_data_Lab:
+### 1.1. Creación de la carpeta y el archivo
 
+Desde Git Bash, dentro de mi repositorio `E-commerce_data_Lab`, ejecuté:
+
+```bash
 mkdir -p docker-practice
 echo "Hola desde mi ordenador" > docker-practice/mensaje.txt
 cat docker-practice/mensaje.txt
+```
 
-Resultado:
+**Resultado real:**
 
+```text
 Hola desde mi ordenador
+```
 
-ANOTACIONES:
+**ANOTACIONES:**
 
-mkdir -p: crea el directorio si no existe.
+- `mkdir -p`: crea el directorio si no existe.
+- `echo`: muestra un texto; con `>` lo escribimos en un archivo.
+- `>`: escribe el contenido, sobrescribiendo lo anterior.
+- `cat`: permite leer el contenido de un archivo.
+- `ls`: lista archivos y carpetas.
+- `pwd`: muestra en qué directorio estoy.
+- `cd`: permite moverme entre directorios.
 
-echo: muestra un texto, y con > lo escribimos en un archivo.
+Lo importante es que `mensaje.txt` está guardado en mi ordenador, dentro de `docker-practice`. Todavía no está montado en ningún contenedor.
 
+---
 
-
-: escribe el contenido, sobrescribiendo lo anterior.
-
-cat: permite leer el contenido de un archivo.
-
-ls: lista los archivos y carpetas.
-
-pwd: muestra en qué directorio estoy.
-
-cd: permite moverme entre directorios.
-
-Lo importante es que mensaje.txt está guardado en mi ordenador, dentro de docker-practice. Todavía no está montado en ningún contenedor.
+## 2. PRIMER ERROR: RUTAS DE GIT BASH EN WINDOWS
 
 Ejecuté:
 
+```bash
 docker run --rm -it -v "$(pwd)/docker-practice:/app" alpine sh
+```
 
 Después intenté:
 
+```bash
 cd /app
+```
 
 Y apareció:
 
+```text
 sh: cd: can't cd to /app: No such file or directory
+```
 
-Al ejecutar ls, apareció una ruta extraña:
+Al ejecutar `ls`, apareció una ruta extraña relacionada con:
 
+```text
 \Program Files\Git\app
+```
 
-¿QUÉ HABÍA PASADO?
+### ¿QUÉ HABÍA PASADO?
 
 El problema estaba relacionado con Git Bash en Windows.
 
 Git Bash puede convertir automáticamente rutas con formato Linux a rutas de Windows antes de enviárselas a Docker.
 
-En este caso, queríamos que /app fuera una carpeta dentro del contenedor Linux, pero la conversión de rutas provocó que el montaje no quedara donde esperábamos.
+En este caso, queríamos que `/app` fuera una carpeta dentro del contenedor Linux, pero la conversión de rutas provocó que el montaje no quedara donde esperábamos.
 
 Esto no tiene que ver con que Linux sea más ligero que Windows, sino con cómo se interpretan las rutas.
 
+### 2.1. Solución aplicada
+
 Salí del contenedor y ejecuté:
 
+```bash
 MSYS_NO_PATHCONV=1 docker run --rm -it -v "$(pwd)/docker-practice:/app" alpine sh
+```
 
-DESGLOSE DEL COMANDO:
+**DESGLOSE DEL COMANDO:**
 
-MSYS_NO_PATHCONV=1: desactiva la conversión automática de rutas de Git Bash para este comando.
-
-docker run: crea y arranca un contenedor nuevo.
-
---rm: elimina el contenedor cuando termina.
-
--it: permite interactuar con la shell.
-
--v: indica que vamos a montar una carpeta.
-
-$(pwd): obtiene la ruta del directorio actual.
-
-/docker-practice: carpeta de mi ordenador.
-
-:/app: ruta donde se monta dentro del contenedor.
-
-alpine: imagen Linux que estamos utilizando.
-
-sh: abre una shell dentro del contenedor.
+- `MSYS_NO_PATHCONV=1`: desactiva la conversión automática de rutas de Git Bash para este comando.
+- `docker run`: crea y arranca un contenedor nuevo.
+- `--rm`: elimina el contenedor cuando termina.
+- `-it`: permite interactuar con la shell.
+- `-v`: indica que vamos a montar una carpeta.
+- `$(pwd)`: obtiene la ruta del directorio actual.
+- `/docker-practice`: carpeta de mi ordenador.
+- `:/app`: ruta donde se monta dentro del contenedor.
+- `alpine`: imagen Linux que estamos utilizando.
+- `sh`: abre una shell dentro del contenedor.
 
 La parte más importante es:
 
+```bash
 "$(pwd)/docker-practice:/app"
+```
 
 Lo que hay antes de los dos puntos es la ruta del ordenador.
 
 Lo que hay después es la ruta dentro del contenedor.
 
+---
+
+## 3. COMPROBACIÓN DEL BIND MOUNT
+
 Una vez dentro de Alpine, ejecuté:
 
+```bash
 cd /app
 pwd
 ls
 cat mensaje.txt
+```
 
-Resultado real:
+**Resultado real:**
 
+```text
 /app
 mensaje.txt
 Hola desde mi ordenador
+```
 
-ANOTACIONES:
+**ANOTACIONES:**
 
 Ahora puedo acceder desde Docker a un archivo que he creado en Windows.
 
-No he tenido que utilizar docker cp para copiarlo ni docker build para construir otra imagen.
+No he tenido que utilizar `docker cp` para copiarlo ni `docker build` para construir otra imagen.
 
 El contenedor está accediendo al archivo mediante el bind mount.
 
-Estando dentro de /app, ejecuté:
+### 3.1. Modificación desde Docker
 
+Estando dentro de `/app`, ejecuté:
+
+```bash
 echo "Modificado desde Docker" >> mensaje.txt
 cat mensaje.txt
+```
 
-Resultado:
+**Resultado:**
 
+```text
 Hola desde mi ordenador
 Modificado desde Docker
+```
 
-IMPORTANTE:
+**IMPORTANTE:**
 
+- `>` sobrescribe el contenido del archivo.
+- `>>` añade contenido al final del archivo.
 
-
-sobrescribe el contenido del archivo.
-
-
-
-añade contenido al final del archivo.
-
-En este caso he utilizado >> porque quería conservar el texto original y añadir otra línea.
+En este caso he utilizado `>>` porque quería conservar el texto original y añadir otra línea.
 
 Después salí del contenedor:
 
+```bash
 exit
+```
 
 Desde Git Bash, en la raíz del repositorio, ejecuté:
 
+```bash
 cat docker-practice/mensaje.txt
+```
 
-Resultado real:
+**Resultado real:**
 
+```text
 Hola desde mi ordenador
 Modificado desde Docker
+```
 
-¿QUÉ HE APRENDIDO?
+### ¿QUÉ HE APRENDIDO?
 
 El cambio que hice dentro del contenedor también aparece en el archivo de Windows.
 
@@ -175,94 +194,642 @@ Esto ocurre porque el bind mount permite trabajar sobre los mismos archivos desd
 
 Es muy útil cuando estoy desarrollando una aplicación, porque puedo editar el código desde VS Code y utilizarlo dentro de Docker.
 
-El contenedor temporal lo había creado con:
+El contenedor temporal lo había creado con `--rm`, así que cuando ejecuté `exit`, terminó y se eliminó automáticamente.
 
-docker run --rm ...
-
-Por tanto, cuando ejecuté exit, ese contenedor terminó y se eliminó automáticamente.
-
-Sin embargo, mensaje.txt seguía existiendo en Windows.
+Sin embargo, `mensaje.txt` seguía existiendo en Windows.
 
 Esto demuestra que el archivo no dependía del sistema de archivos interno del contenedor.
 
 Después ejecuté:
 
+```bash
 docker ps -a
+```
 
-Seguían apareciendo docker-practice y ecommerce-lab, que eran contenedores creados anteriormente.
+Seguían apareciendo `docker-practice` y `ecommerce-lab`, que eran contenedores creados anteriormente.
 
 El contenedor temporal del bind mount ya no aparecía.
 
-IMPORTANTE:
+**IMPORTANTE:**
 
---rm elimina el contenedor al terminar, pero no elimina los archivos de mi ordenador que están conectados mediante un bind mount.
+`--rm` elimina el contenedor al terminar, pero no elimina los archivos de mi ordenador que están conectados mediante un bind mount.
 
-OJO: si borro o modifico archivos desde dentro de un bind mount con permisos de escritura, esos cambios sí pueden afectar a los archivos originales de mi ordenador.
+**OJO:** si borro o modifico archivos desde dentro de un bind mount con permisos de escritura, esos cambios sí pueden afectar a los archivos originales de mi ordenador.
 
-BIND MOUNT:
+---
 
-Yo elijo una carpeta de mi ordenador.
+## 4. DIFERENCIA ENTRE BIND MOUNT Y VOLUMEN DOCKER
 
-La conecto con una ruta del contenedor.
+### BIND MOUNT
 
-Puedo trabajar con los mismos archivos desde ambos sitios.
+- Yo elijo una carpeta de mi ordenador.
+- La conecto con una ruta del contenedor.
+- Puedo trabajar con los mismos archivos desde ambos sitios.
+- Es útil para código, archivos de configuración y desarrollo.
 
-Es útil para código, archivos de configuración y desarrollo.
+### VOLUMEN DOCKER
 
-VOLUMEN DOCKER:
+- Docker gestiona el almacenamiento.
+- No tengo que elegir directamente una carpeta de mi repositorio.
+- Los datos pueden mantenerse aunque elimine el contenedor.
+- Es útil para guardar datos de servicios como MySQL.
 
-Docker gestiona el almacenamiento.
-
-No tengo que elegir directamente una carpeta de mi repositorio.
-
-Los datos pueden mantenerse aunque elimine el contenedor.
-
-Es útil para guardar datos de servicios como MySQL.
-
-EJEMPLOS:
+**EJEMPLOS:**
 
 Bind mount:
 
+```bash
 -v "$(pwd)/docker-practice:/app"
+```
 
 Volumen Docker:
 
+```bash
 -v ecommerce-data:/datos
+```
 
-En el segundo ejemplo, ecommerce-data sería el nombre del volumen y /datos la ruta dentro del contenedor.
+En el segundo ejemplo, `ecommerce-data` es el nombre del volumen y `/datos` la ruta dentro del contenedor.
 
-Todavía tengo que ejecutar estos comandos:
+---
 
+## 5. CREACIÓN DE MI PRIMER VOLUMEN DOCKER
+
+Después de practicar con bind mounts, creé un volumen nombrado gestionado por Docker.
+
+Ejecuté:
+
+```bash
 docker volume create ecommerce-data
+```
+
+**Resultado real:**
+
+```text
+ecommerce-data
+```
+
+El comando devolvió el nombre del volumen creado.
+
+Después ejecuté:
+
+```bash
 docker volume ls
+```
+
+Entre los volúmenes existentes apareció:
+
+```text
+DRIVER    VOLUME NAME
+local     ecommerce-data
+```
+
+También aparecieron otros volúmenes pertenecientes a prácticas anteriores. No los modifiqué.
+
+### 5.1. Inspección del volumen
+
+Ejecuté:
+
+```bash
+docker volume inspect ecommerce-data
+```
+
+**Resultado real:**
+
+```json
+[
+    {
+        "CreatedAt": "2026-11-23T10:16:48Z",
+        "Driver": "local",
+        "Labels": null,
+        "Mountpoint": "/var/lib/docker/volumes/ecommerce-data/_data",
+        "Name": "ecommerce-data",
+        "Options": null,
+        "Scope": "local"
+    }
+]
+```
+
+**ANOTACIONES:**
+
+- `CreatedAt`: fecha de creación.
+- `Driver`: controlador utilizado para gestionar el volumen.
+- `Mountpoint`: ubicación donde Docker almacena los datos del volumen.
+- `Name`: nombre del volumen.
+- `Scope`: ámbito del volumen.
+
+En mi caso, el controlador era `local`.
+
+El `Mountpoint` aparecía como:
+
+```text
+/var/lib/docker/volumes/ecommerce-data/_data
+```
+
+Esta ruta pertenece al entorno donde se ejecuta el motor Docker. No es una carpeta que haya elegido directamente dentro de mi repositorio de Windows.
+
+**¿QUÉ HE APRENDIDO?**
+
+En un bind mount indico una ruta concreta de mi ordenador.
+
+En un volumen nombrado indico el nombre del volumen y Docker gestiona su ubicación.
+
+---
+
+## 6. MONTAR EL VOLUMEN EN UN CONTENEDOR
+
+Ejecuté:
+
+```bash
+docker run --rm -it -v ecommerce-data:/datos alpine sh
+```
+
+**DESGLOSE:**
+
+- `docker run`: crea y arranca un contenedor.
+- `--rm`: elimina el contenedor al terminar.
+- `-it`: permite interactuar con la terminal.
+- `-v ecommerce-data:/datos`: monta el volumen nombrado en `/datos`.
+- `alpine`: imagen utilizada.
+- `sh`: shell que se ejecuta dentro del contenedor.
+
+La diferencia con el bind mount anterior es que ahora no estoy indicando una carpeta de Windows, sino el nombre del volumen.
+
+### 6.1. Primer error al crear un archivo
+
+Dentro del contenedor ejecuté:
+
+```bash
+cd /datos
+echo "Datos guardados en Docker" > prueba.txtç
+```
+
+Después intenté leer:
+
+```bash
+cat prueba.txt
+```
+
+**Resultado real:**
+
+```text
+cat: can't open 'prueba.txt': No such file or directory
+```
+
+### ¿QUÉ HABÍA PASADO?
+
+Había escrito accidentalmente una `ç` al final del nombre del archivo.
+
+Por tanto, había creado `prueba.txtç`, no `prueba.txt`.
+
+Para comprobarlo, ejecuté:
+
+```bash
+cat prueba.txtç
+```
+
+**Resultado real:**
+
+```text
+Datos guardados en Docker
+```
+
+### 6.2. Solución: cambiar el nombre del archivo
+
+Ejecuté:
+
+```bash
+mv prueba.txtç prueba.txt
+ls
+cat prueba.txt
+```
+
+**Resultado real:**
+
+```text
+prueba.txt
+Datos guardados en Docker
+```
+
+**ANOTACIONES:**
+
+`mv` permite mover o cambiar el nombre de archivos y directorios.
+
+En este caso:
+
+```bash
+mv prueba.txtç prueba.txt
+```
+
+Cambié el nombre del archivo sin perder su contenido.
+
+También aprendí que Linux distingue los nombres exactos de los archivos. Si escribo un carácter adicional, estoy haciendo referencia a otro nombre.
+
+---
+
+## 7. PRUEBA REAL DE PERSISTENCIA ENTRE CONTENEDORES
+
+Esta es una de las partes más importantes de la práctica.
+
+Mi objetivo era comprobar si los datos seguían existiendo después de eliminar el contenedor donde había creado el archivo.
+
+Salí del primer contenedor con:
+
+```bash
+exit
+```
+
+Como lo había iniciado con `--rm`, Docker eliminó automáticamente ese contenedor.
+
+Después creé otro contenedor utilizando el mismo volumen:
+
+```bash
+docker run --rm -it -v ecommerce-data:/datos alpine sh
+```
+
+Dentro ejecuté:
+
+```bash
+ls /datos
+cat /datos/prueba.txt
+```
+
+**Resultado real:**
+
+```text
+/ # ls /datos
+prueba.txt
+/ # cat /datos/prueba.txt
+Datos guardados en Docker
+```
+
+### ¿QUÉ HE DEMOSTRADO?
+
+He conseguido recuperar un archivo creado en un contenedor anterior desde otro contenedor distinto.
+
+Esto ocurre porque el archivo estaba almacenado en `ecommerce-data`, no únicamente en el sistema de archivos propio del primer contenedor.
+
+El primer contenedor fue eliminado, pero el volumen siguió existiendo.
+
+**CONCLUSIÓN:**
+
+Los volúmenes nombrados permiten conservar datos independientemente del ciclo de vida de los contenedores.
+
+Esto será importante cuando trabajemos con MySQL en nuestro proyecto Ecommerce Data Lab.
+
+---
+
+## 8. MINI RETO: CREAR UN ARCHIVO DE PEDIDOS
+
+Después de comprobar la persistencia, realicé un ejercicio para crear un archivo adicional dentro del volumen.
+
+Primero comprobé dónde estaba:
+
+```bash
+pwd
+```
+
+**Resultado:**
+
+```text
+/
+```
+
+Después exploré el sistema de archivos:
+
+```bash
+ls
+```
+
+Entre los directorios apareció `datos`.
+
+Entré en él:
+
+```bash
+cd datos
+```
+
+Mi terminal pasó a mostrar:
+
+```text
+/datos #
+```
+
+Comprobé los archivos existentes:
+
+```bash
+ls
+```
+
+**Resultado:**
+
+```text
+prueba.txt
+```
+
+### 8.1. Intento de utilizar nano
+
+Pensé en utilizar un editor de texto:
+
+```bash
+nano pedidos.txt
+```
+
+**Resultado real:**
+
+```text
+sh: nano: not found
+```
+
+El editor `nano` no estaba instalado en el contenedor Alpine que estaba utilizando.
+
+Aprendí que las imágenes ligeras de Linux pueden incluir menos herramientas que otras distribuciones.
+
+Alpine utiliza `apk` como gestor de paquetes, pero decidí continuar el ejercicio sin instalar `nano`.
+
+### 8.2. Creación del archivo con echo
+
+Ejecuté:
+
+```bash
+echo "Pedido 001 - 150 euros" > pedidos.txt
+```
+
+Después comprobé los archivos:
+
+```bash
+ls
+```
+
+**Resultado real:**
+
+```text
+pedidos.txt  prueba.txt
+```
+
+Finalmente ejecuté:
+
+```bash
+cat pedidos.txt
+```
+
+**Resultado real:**
+
+```text
+Pedido 001 - 150 euros
+```
+
+### ¿QUÉ HE APRENDIDO?
+
+He creado un archivo dentro del directorio `/datos`, donde está montado el volumen `ecommerce-data`.
+
+He utilizado `echo` y la redirección `>` para escribir su contenido.
+
+He comprobado su existencia con `ls` y su contenido con `cat`.
+
+También he aprendido que puedo utilizar rutas relativas cuando estoy situado en el directorio correcto.
+
+Por ejemplo, estando dentro de `/datos`:
+
+```bash
+cat pedidos.txt
+```
+
+Es equivalente a:
+
+```bash
+cat /datos/pedidos.txt
+```
+
+La segunda utiliza una ruta absoluta y funciona independientemente del directorio actual.
+
+---
+
+## 9. DIFERENCIAS ENTRE STOP, RM, RM -V Y --RM
+
+Durante la práctica surgió una duda importante: ¿qué ocurre con los volúmenes cuando elimino un contenedor?
+
+### docker stop
+
+```bash
+docker stop nombre-contenedor
+```
+
+Detiene un contenedor, pero no lo elimina.
+
+Puedo volver a arrancarlo con:
+
+```bash
+docker start nombre-contenedor
+```
+
+### docker rm
+
+```bash
+docker rm nombre-contenedor
+```
+
+Elimina un contenedor detenido.
+
+Los volúmenes nombrados asociados al contenedor se conservan.
+
+### docker rm -v
+
+```bash
+docker rm -v nombre-contenedor
+```
+
+Elimina el contenedor y sus volúmenes anónimos asociados.
+
+**IMPORTANTE:** los volúmenes nombrados se conservan.
+
+### docker run --rm
+
+```bash
+docker run --rm -it -v ecommerce-data:/datos alpine sh
+```
+
+Crea un contenedor que se elimina automáticamente al terminar.
+
+El volumen nombrado `ecommerce-data` se conserva.
+
+Si el contenedor tiene volúmenes anónimos asociados, Docker también puede eliminarlos automáticamente al terminar.
+
+### docker volume rm
+
+```bash
+docker volume rm ecommerce-data
+```
+
+Elimina el volumen nombrado indicado, siempre que Docker permita eliminarlo porque no esté en uso.
+
+**ATENCIÓN:** este comando es un ejemplo. No lo ejecuté para borrar `ecommerce-data`, porque quería conservar los archivos de la práctica.
+
+### TABLA RESUMEN
+
+| Comando | Contenedor | Volumen nombrado |
+|---|---|---|
+| `docker stop` | Se detiene | Se conserva |
+| `docker rm` | Se elimina | Se conserva |
+| `docker rm -v` | Se elimina | Se conserva |
+| `docker run --rm` | Se elimina al terminar | Se conserva |
+| `docker volume rm NOMBRE` | No elimina el contenedor | Elimina el volumen si no está en uso |
+
+**IDEA CLAVE:**
+
+No debo confundir eliminar un contenedor con eliminar el almacenamiento persistente que utiliza.
+
+---
+
+## 10. LOS VOLÚMENES SE PUEDEN REUTILIZAR
+
+Un mismo volumen nombrado puede montarse en distintos contenedores.
+
+Por ejemplo:
+
+```bash
+docker run --rm -it -v ecommerce-data:/datos alpine sh
+```
+
+Si elimino ese contenedor y creo otro utilizando `ecommerce-data`, Docker reutiliza el volumen existente.
+
+También aprendí que puedo asignar un nombre al contenedor:
+
+```bash
+docker run --rm -it --name ecommerce-volumen-test -v ecommerce-data:/datos alpine sh
+```
+
+En este comando hay dos nombres diferentes:
+
+- `ecommerce-volumen-test`: nombre del contenedor.
+- `ecommerce-data`: nombre del volumen.
+
+Son recursos diferentes.
+
+Puedo cambiar el nombre del contenedor y seguir utilizando el mismo volumen.
+
+**IMPORTANTE:** varios contenedores pueden montar un mismo volumen, pero eso no significa que todas las aplicaciones puedan escribir simultáneamente en él sin problemas. Dependerá de cómo gestione los datos cada aplicación.
+
+---
+
+## 11. UN VOLUMEN NO ES UNA COPIA DE SEGURIDAD
+
+Un concepto importante que he aprendido es que **persistencia y backup no son lo mismo**.
+
+Un volumen permite conservar los datos cuando elimino un contenedor.
+
+Pero si borro archivos dentro del volumen, una aplicación corrompe sus datos o elimino el propio volumen, no tengo automáticamente una copia para recuperarlos.
+
+Por tanto:
+
+- Persistencia: los datos se conservan independientemente del contenedor.
+- Backup: dispongo de una copia de los datos que puedo utilizar para recuperarlos.
+
+Cuando trabajemos con bases de datos reales, necesitaremos aprender también cómo realizar y restaurar copias de seguridad.
+
+---
+
+## 12. RELACIÓN CON EL PROYECTO ECOMMERCE DATA LAB
+
+Estos conceptos los utilizaré más adelante cuando trabajemos con Python y MySQL.
+
+### Durante el desarrollo
+
+Podré utilizar bind mounts para conectar el código Python de mi ordenador con un contenedor.
+
+Así podré modificar los archivos desde VS Code sin reconstruir la imagen por cada cambio de código.
+
+### Para almacenar datos
+
+Podré utilizar volúmenes nombrados para guardar los datos de MySQL.
+
+Por ejemplo, una configuración futura podría utilizar:
+
+```bash
+-v mysql-data:/var/lib/mysql
+```
+
+Aquí:
+
+- `mysql-data`: nombre del volumen.
+- `/var/lib/mysql`: directorio de datos utilizado por la imagen oficial de MySQL en su configuración habitual.
+
+No debo utilizar directamente `ecommerce-data` como volumen de MySQL, porque actualmente contiene archivos de nuestras pruebas con Alpine.
+
+Además, para reutilizar datos de MySQL será necesario tener en cuenta la compatibilidad entre versiones y configuraciones de la base de datos.
+
+---
+
+## 13. RESUMEN FINAL DE LA MISIÓN 2
+
+He aprendido a:
+
+1. Crear una carpeta y archivos desde Git Bash.
+2. Montar una carpeta de Windows dentro de Docker mediante un bind mount.
+3. Identificar y solucionar un problema de conversión de rutas de Git Bash utilizando `MSYS_NO_PATHCONV=1`.
+4. Modificar archivos desde un contenedor y comprobar los cambios desde Windows.
+5. Crear un volumen nombrado con `docker volume create`.
+6. Listar e inspeccionar volúmenes con `docker volume ls` y `docker volume inspect`.
+7. Montar un volumen mediante `-v nombre-volumen:/ruta`.
+8. Crear archivos dentro del volumen.
+9. Corregir nombres de archivos utilizando `mv`.
+10. Comprobar que los datos permanecen al crear otro contenedor.
+11. Diferenciar `docker stop`, `docker rm`, `docker rm -v` y `docker run --rm`.
+12. Comprender que un volumen nombrado tiene un ciclo de vida independiente del contenedor.
+13. Distinguir entre persistencia de datos y copias de seguridad.
+
+### COMANDOS PRINCIPALES
+
+```bash
+# Crear una carpeta
+mkdir -p docker-practice
+
+# Crear un archivo
+echo "Hola" > mensaje.txt
+
+# Añadir contenido
+echo "Otra línea" >> mensaje.txt
+
+# Leer archivos
+cat mensaje.txt
+
+# Listar archivos
+ls
+
+# Ver directorio actual
+pwd
+
+# Cambiar de directorio
+cd /datos
+
+# Cambiar nombre de archivo
+mv antiguo.txt nuevo.txt
+
+# Crear volumen
+docker volume create ecommerce-data
+
+# Listar volúmenes
+docker volume ls
+
+# Inspeccionar volumen
 docker volume inspect ecommerce-data
 
-QUÉ HACE CADA UNO:
+# Ejecutar contenedor con volumen nombrado
+docker run --rm -it -v ecommerce-data:/datos alpine sh
 
-docker volume create: crea un volumen gestionado por Docker.
+# Ejecutar contenedor con bind mount desde Git Bash
+MSYS_NO_PATHCONV=1 docker run --rm -it -v "$(pwd)/docker-practice:/app" alpine sh
+```
 
-docker volume ls: lista los volúmenes.
+### CONCLUSIÓN PERSONAL
 
-docker volume inspect: muestra información del volumen, incluido su Mountpoint.
+En esta misión he comprendido que los contenedores y los datos no tienen por qué compartir el mismo ciclo de vida.
 
-Después tendremos que montar el volumen en un contenedor, guardar un archivo, eliminar el contenedor y comprobar que los datos siguen disponibles al utilizar el mismo volumen desde otro contenedor.
+Los bind mounts me permiten trabajar con archivos de mi ordenador desde Docker.
 
-Pendiente de realizar y documentar con mis resultados reales.
+Los volúmenes nombrados me permiten almacenar datos gestionados por Docker y reutilizarlos desde distintos contenedores.
 
-Un bind mount conecta una carpeta de mi ordenador con una ruta dentro de Docker.
+He comprobado la persistencia con resultados reales, recuperando `prueba.txt` desde otro contenedor y creando `pedidos.txt` dentro del volumen.
 
-Me permite modificar archivos sin reconstruir la imagen cada vez.
+**Misión 2 completada.**
 
-Los cambios se pueden realizar desde Windows o desde el contenedor.
-
-En Git Bash he tenido un problema de conversión de rutas y lo he solucionado utilizando MSYS_NO_PATHCONV=1.
-
-cat sirve para leer el contenido de archivos, mientras que ls sirve para listarlos.
-
-
-
-sobrescribe y >> añade contenido.
-
-Al eliminar el contenedor temporal con --rm, el archivo de Windows sigue existiendo.
-
-Los volúmenes Docker permiten guardar datos en un almacenamiento gestionado por Docker, independiente del contenedor.
+**Siguiente misión: Dockerfile — construir mi primera imagen Docker para ejecutar código Python.**
